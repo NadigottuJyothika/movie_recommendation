@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CineMatch — AI Movie Recommendations</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,700;1,300&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --bg2: #111118;
+    --bg3: #1a1a24;
+    --card: #14141e;
+    --border: rgba(255,255,255,0.07);
+    --accent: #e8ff47;
+    --accent2: #ff6b35;
+    --accent3: #7c6fff;
+    --text: #f0f0f8;
+    --muted: #6b6b8a;
+    --dim: #3a3a52;
+    --font-display: 'Bebas Neue', sans-serif;
+    --font-body: 'DM Sans', sans-serif;
+    --font-mono: 'Space Mono', monospace;
+    --r: 12px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* NOISE OVERLAY */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.4;
+  }
+
+  /* NAV */
+  nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(20px);
+    background: rgba(10,10,15,0.85);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+  }
+
+  .nav-logo {
+    font-family: var(--font-display);
+    font-size: 1.8rem;
+    letter-spacing: 2px;
+    color: var(--accent);
+    text-shadow: 0 0 30px rgba(232,255,71,0.4);
+    flex-shrink: 0;
+  }
+
+  .nav-logo span { color: var(--text); }
+
+  .nav-tabs {
+    display: flex;
+    gap: 0;
+    background: var(--bg3);
+    border-radius: 8px;
+    padding: 3px;
+  }
+
+  .nav-tab {
+    padding: 6px 14px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    border-radius: 6px;
+    color: var(--muted);
+    transition: all 0.2s;
+    border: none;
+    background: transparent;
+    text-transform: uppercase;
+  }
+
+  .nav-tab.active {
+    background: var(--accent);
+    color: var(--bg);
+    font-weight: 700;
+  }
+
+  .nav-tab:hover:not(.active) { color: var(--text); }
+
+  .search-bar {
+    margin-left: auto;
+    position: relative;
+    width: 280px;
+  }
+
+  .search-bar input {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 40px 8px 14px;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 0.85rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .search-bar input:focus { border-color: var(--accent); }
+  .search-bar input::placeholder { color: var(--muted); }
+
+  .search-bar .search-icon {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    font-size: 1rem;
+    pointer-events: none;
+  }
+
+  /* USER BADGE */
+  .user-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  .user-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent3), var(--accent2));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    font-weight: bold;
+    color: white;
+  }
+
+  /* MAIN */
+  main { padding: 2rem; max-width: 1400px; margin: 0 auto; }
+
+  /* HERO */
+  .hero {
+    background: linear-gradient(135deg, var(--bg3) 0%, rgba(124,111,255,0.1) 50%, rgba(232,255,71,0.05) 100%);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 3rem;
+    margin-bottom: 2.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -10%;
+    width: 500px;
+    height: 500px;
+    background: radial-gradient(circle, rgba(124,111,255,0.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .hero::after {
+    content: '';
+    position: absolute;
+    bottom: -30%;
+    left: 30%;
+    width: 300px;
+    height: 300px;
+    background: radial-gradient(circle, rgba(232,255,71,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .hero-label {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--accent);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+  }
+
+  .hero h1 {
+    font-family: var(--font-display);
+    font-size: clamp(2.5rem, 5vw, 4.5rem);
+    line-height: 0.95;
+    letter-spacing: 2px;
+    margin-bottom: 1rem;
+  }
+
+  .hero h1 em {
+    font-style: normal;
+    color: var(--accent);
+    text-shadow: 0 0 40px rgba(232,255,71,0.3);
+  }
+
+  .hero p {
+    color: var(--muted);
+    font-size: 1rem;
+    max-width: 500px;
+    line-height: 1.6;
+    margin-bottom: 2rem;
+  }
+
+  .hero-actions {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .btn-primary {
+    padding: 12px 28px;
+    background: var(--accent);
+    color: var(--bg);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-primary:hover {
+    background: #fff;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(232,255,71,0.3);
+  }
+
+  .btn-secondary {
+    padding: 12px 28px;
+    background: transparent;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--accent3);
+    color: var(--accent3);
+  }
+
+  .stats-row {
+    display: flex;
+    gap: 2rem;
+    margin-top: 2.5rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .stat {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .stat-num {
+    font-family: var(--font-display);
+    font-size: 1.8rem;
+    color: var(--accent);
+    line-height: 1;
+  }
+
+  .stat-label {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  /* SECTION */
+  .section { margin-bottom: 3rem; }
+
+  .section-header {
+    display: flex;
+    align-items: baseline;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .section-title {
+    font-family: var(--font-display);
+    font-size: 1.6rem;
+    letter-spacing: 1px;
+  }
+
+  .section-count {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+
+  .section-link {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--accent);
+    cursor: pointer;
+    text-decoration: none;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* GENRE PILLS */
+  .genre-strip {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    margin-bottom: 2rem;
+  }
+
+  .genre-pill {
+    padding: 6px 16px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .genre-pill:hover, .genre-pill.active {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+    font-weight: 700;
+  }
+
+  /* MOVIE GRID */
+  .movie-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 1.2rem;
+  }
+
+  /* MOVIE CARD */
+  .movie-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+  }
+
+  .movie-card:hover {
+    transform: translateY(-6px);
+    border-color: rgba(255,255,255,0.15);
+    box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+  }
+
+  .movie-poster {
+    width: 100%;
+    aspect-ratio: 2/3;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .poster-art {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+
+  .poster-title {
+    font-family: var(--font-display);
+    font-size: 1.4rem;
+    letter-spacing: 2px;
+    text-align: center;
+    padding: 0 12px;
+    line-height: 1.1;
+    color: rgba(255,255,255,0.95);
+    text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+    z-index: 2;
+    word-break: break-word;
+  }
+
+  .poster-year-badge {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    background: rgba(0,0,0,0.6);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: rgba(255,255,255,0.7);
+    z-index: 3;
+  }
+
+  .poster-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, transparent 40%, rgba(0,0,0,0.5) 100%);
+    z-index: 1;
+  }
+
+  .poster-shape {
+    position: absolute;
+    border-radius: 50%;
+    opacity: 0.3;
+  }
+
+  .card-info {
+    padding: 12px 14px;
+  }
+
+  .card-title {
+    font-weight: 600;
+    font-size: 0.88rem;
+    line-height: 1.3;
+    margin-bottom: 5px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .card-genres {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+
+  .genre-tag {
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .card-rating {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--accent);
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .star { font-size: 0.7rem; }
+
+  /* MOVIE DETAIL PANEL */
+  .detail-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.8);
+    backdrop-filter: blur(8px);
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+
+  .detail-overlay.open {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .detail-panel {
+    background: var(--bg2);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 20px;
+    width: 100%;
+    max-width: 900px;
+    max-height: 90vh;
+    overflow-y: auto;
+    transform: scale(0.95) translateY(20px);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .detail-overlay.open .detail-panel {
+    transform: scale(1) translateY(0);
+  }
+
+  .detail-header {
+    display: flex;
+    gap: 2rem;
+    padding: 2rem;
+  }
+
+  .detail-poster {
+    width: 200px;
+    flex-shrink: 0;
+    aspect-ratio: 2/3;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .detail-body { flex: 1; }
+
+  .detail-tags {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 0.75rem;
+  }
+
+  .detail-tag {
+    padding: 3px 10px;
+    border-radius: 100px;
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+
+  .detail-title {
+    font-family: var(--font-display);
+    font-size: 2.5rem;
+    letter-spacing: 2px;
+    line-height: 1;
+    margin-bottom: 0.5rem;
+  }
+
+  .detail-subtitle {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+    letter-spacing: 1px;
+    margin-bottom: 1rem;
+  }
+
+  .detail-rating-row {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    margin-bottom: 1.2rem;
+  }
+
+  .detail-rating {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+  }
+
+  .detail-rating .score {
+    font-family: var(--font-display);
+    font-size: 2.5rem;
+    color: var(--accent);
+    line-height: 1;
+  }
+
+  .detail-rating .out-of {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  .detail-overview {
+    color: rgba(240,240,248,0.75);
+    font-size: 0.9rem;
+    line-height: 1.65;
+    margin-bottom: 1.5rem;
+  }
+
+  .detail-credits {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .credit-item label {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  .credit-item span {
+    font-size: 0.88rem;
+    color: var(--text);
+  }
+
+  /* RATING WIDGET */
+  .rating-widget {
+    border-top: 1px solid var(--border);
+    padding: 1.5rem 2rem;
+  }
+
+  .rating-widget h4 {
+    font-family: var(--font-display);
+    letter-spacing: 1px;
+    font-size: 1.1rem;
+    margin-bottom: 1rem;
+  }
+
+  .rating-stars {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 1rem;
+  }
+
+  .rating-star {
+    font-size: 1.8rem;
+    cursor: pointer;
+    transition: transform 0.1s;
+    color: var(--dim);
+    user-select: none;
+  }
+
+  .rating-star.active { color: var(--accent); }
+  .rating-star:hover { transform: scale(1.2); }
+
+  .rating-submit {
+    padding: 8px 22px;
+    background: var(--accent);
+    color: var(--bg);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .rating-submit:hover { background: white; }
+
+  /* SIMILAR SECTION */
+  .similar-section {
+    border-top: 1px solid var(--border);
+    padding: 1.5rem 2rem;
+  }
+
+  .similar-section h4 {
+    font-family: var(--font-display);
+    letter-spacing: 1px;
+    font-size: 1.1rem;
+    margin-bottom: 1rem;
+  }
+
+  .similar-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 0.75rem;
+  }
+
+  .detail-close {
+    position: absolute;
+    top: 1.2rem;
+    right: 1.5rem;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 1rem;
+    color: var(--muted);
+    transition: all 0.2s;
+    z-index: 10;
+  }
+
+  .detail-close:hover { color: var(--text); border-color: var(--text); }
+
+  /* SEARCH RESULTS */
+  #searchResults {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    z-index: 300;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+    max-height: 400px;
+    overflow-y: auto;
+  }
+
+  .search-result-item {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 12px 16px;
+    cursor: pointer;
+    transition: background 0.15s;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .search-result-item:last-child { border-bottom: none; }
+  .search-result-item:hover { background: var(--bg3); }
+
+  .search-result-poster {
+    width: 36px;
+    height: 54px;
+    border-radius: 6px;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+
+  .search-result-info h5 {
+    font-size: 0.88rem;
+    font-weight: 600;
+    margin-bottom: 3px;
+  }
+
+  .search-result-info span {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--muted);
+  }
+
+  /* TOAST */
+  .toast {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 20px;
+    font-size: 0.85rem;
+    z-index: 500;
+    transform: translateY(100px);
+    opacity: 0;
+    transition: all 0.3s;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .toast.show {
+    transform: translateY(0);
+    opacity: 1;
+  }
+
+  .toast.success { border-color: var(--accent); }
+  .toast-icon { font-size: 1.1rem; }
+
+  /* TABS PANELS */
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* PAGINATION */
+  .pagination {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 2rem;
+  }
+
+  .page-btn {
+    padding: 8px 14px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .page-btn:hover, .page-btn.active {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+    font-weight: 700;
+  }
+
+  /* LOADING SKELETON */
+  .skeleton {
+    background: linear-gradient(90deg, var(--bg3) 25%, var(--dim) 50%, var(--bg3) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+    border-radius: 8px;
+  }
+
+  @keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
+  .skeleton-card {
+    aspect-ratio: 2/3.8;
+    border-radius: var(--r);
+  }
+
+  /* RESPONSIVE */
+  @media (max-width: 768px) {
+    nav { padding: 0 1rem; gap: 1rem; }
+    .search-bar { width: 160px; }
+    main { padding: 1rem; }
+    .hero { padding: 1.5rem; }
+    .movie-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.8rem; }
+    .detail-header { flex-direction: column; }
+    .detail-poster { width: 160px; }
+    .stats-row { flex-wrap: wrap; gap: 1rem; }
+    .nav-tabs { display: none; }
+  }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+  .detail-panel { scrollbar-width: thin; scrollbar-color: var(--dim) var(--bg2); }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">CINE<span>MATCH</span></div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="switchTab('discover')">Discover</button>
+    <button class="nav-tab" onclick="switchTab('forYou')">For You</button>
+    <button class="nav-tab" onclick="switchTab('browse')">Browse</button>
+  </div>
+  <div class="search-bar">
+    <input type="text" id="searchInput" placeholder="Search movies..." autocomplete="off">
+    <span class="search-icon">🔍</span>
+    <div id="searchResults" style="display:none;"></div>
+  </div>
+  <div class="user-badge">
+    <div class="user-avatar" id="userAvatar">U1</div>
+    <span id="userLabel">User #1</span>
+  </div>
+</nav>
+
+<main>
+  <!-- DISCOVER TAB -->
+  <div class="tab-panel active" id="tab-discover">
+    <div class="hero">
+      <div class="hero-label">✦ AI-Powered · Personalized</div>
+      <h1>DISCOVER YOUR<br>NEXT <em>FAVORITE</em><br>FILM</h1>
+      <p>CineMatch uses content-based filtering and collaborative intelligence to surface movies you'll actually love.</p>
+      <div class="hero-actions">
+        <button class="btn-primary" onclick="switchTab('forYou')">Get Recommendations</button>
+        <button class="btn-secondary" onclick="switchTab('browse')">Browse All Movies</button>
+      </div>
+      <div class="stats-row" id="statsRow">
+        <div class="stat"><span class="stat-num">49</span><span class="stat-label">Movies</span></div>
+        <div class="stat"><span class="stat-num">200</span><span class="stat-label">Users</span></div>
+        <div class="stat"><span class="stat-num">3268</span><span class="stat-label">Ratings</span></div>
+        <div class="stat"><span class="stat-num">8.2</span><span class="stat-label">Avg Score</span></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-header">
+        <h2 class="section-title">TOP RATED</h2>
+        <span class="section-count">by community score</span>
+      </div>
+      <div class="movie-grid" id="topRatedGrid"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-header">
+        <h2 class="section-title">MOST POPULAR</h2>
+        <span class="section-count">all time</span>
+      </div>
+      <div class="movie-grid" id="popularGrid"></div>
+    </div>
+  </div>
+
+  <!-- FOR YOU TAB -->
+  <div class="tab-panel" id="tab-forYou">
+    <div class="hero" style="padding: 2rem;">
+      <div class="hero-label">✦ Personalized for you</div>
+      <h1 style="font-size: 2.5rem;">YOUR <em>RECOMMENDATIONS</em></h1>
+      <p style="margin-bottom: 1rem;">Rate movies to improve your recommendations. Using collaborative filtering across 200 users.</p>
+      <div style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap;">
+        <label style="font-family:var(--font-mono);font-size:0.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">Simulating User:</label>
+        <input type="number" id="userIdInput" value="1" min="1" max="200" style="width:80px;background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:7px 12px;color:var(--text);font-family:var(--font-mono);font-size:0.85rem;outline:none;">
+        <button class="btn-primary" style="padding:8px 20px;" onclick="loadUserRecs()">Load Picks</button>
+      </div>
+    </div>
+    <div class="section">
+      <div class="section-header">
+        <h2 class="section-title">PICKED FOR YOU</h2>
+        <span class="section-count" id="forYouCount">collaborative filtering</span>
+      </div>
+      <div class="movie-grid" id="forYouGrid">
+        <div style="grid-column:1/-1;text-align:center;padding:3rem;color:var(--muted);font-family:var(--font-mono);font-size:0.8rem;">Enter a user ID and click "Load Picks"</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BROWSE TAB -->
+  <div class="tab-panel" id="tab-browse">
+    <div class="section">
+      <div class="section-header">
+        <h2 class="section-title">BROWSE ALL</h2>
+        <span class="section-count" id="browseCount"></span>
+        <select id="sortSelect" style="margin-left:auto;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:6px 12px;color:var(--text);font-family:var(--font-mono);font-size:0.72rem;outline:none;cursor:pointer;" onchange="loadBrowse(1)">
+          <option value="popularity">By Popularity</option>
+          <option value="rating">By Rating</option>
+          <option value="year">By Year</option>
+          <option value="title">Alphabetical</option>
+        </select>
+      </div>
+      <div class="genre-strip" id="genreStrip"></div>
+      <div class="movie-grid" id="browseGrid"></div>
+      <div class="pagination" id="pagination"></div>
+    </div>
+  </div>
+</main>
+
+<!-- DETAIL OVERLAY -->
+<div class="detail-overlay" id="detailOverlay" onclick="closeDetail(event)">
+  <div class="detail-panel" style="position:relative;">
+    <button class="detail-close" onclick="closeDetailPanel()">✕</button>
+    <div class="detail-header">
+      <div class="detail-poster" id="detailPoster"></div>
+      <div class="detail-body" id="detailBody"></div>
+    </div>
+    <div class="similar-section">
+      <h4>SIMILAR MOVIES</h4>
+      <div class="similar-grid" id="similarGrid"></div>
+    </div>
+    <div class="rating-widget">
+      <h4>RATE THIS FILM</h4>
+      <div class="rating-stars" id="ratingStars"></div>
+      <div style="font-family:var(--font-mono);font-size:0.75rem;color:var(--muted);margin-bottom:0.8rem;" id="ratingLabel">Click a star to rate</div>
+      <button class="rating-submit" onclick="submitRating()">Submit Rating</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">
+  <span class="toast-icon">✓</span>
+  <span id="toastMsg">Done!</span>
+</div>
+
+<script>
+// ========== STATE ==========
+let currentUserId = 1;
+let currentMovieId = null;
+let selectedRating = 0;
+let currentPage = 1;
+let activeGenre = null;
+let browseTotal = 0;
+
+// Color palette for posters
+const POSTER_PALETTES = [
+  ['#1a1a2e','#16213e','#0f3460'],
+  ['#2d1b69','#11998e','#38ef7d'],
+  ['#0f0c29','#302b63','#24243e'],
+  ['#1a0533','#4b0082','#800080'],
+  ['#0d0d0d','#c0392b','#e74c3c'],
+  ['#0a3d62','#1e3799','#4a69bd'],
+  ['#1e272e','#d2dae2','#2f3640'],
+  ['#1b262c','#0f4c75','#1b262c'],
+  ['#2c2c54','#474787','#aaabbb'],
+  ['#373b44','#4286f4','#373b44'],
+];
+
+function getPalette(id) {
+  return POSTER_PALETTES[id % POSTER_PALETTES.length];
+}
+
+// ========== API ==========
+const API = {
+  async get(path) {
+    // Simulate API with in-memory data since we can't connect to backend in artifact
+    return this._local(path);
+  },
+  async post(path, body) {
+    return this._localPost(path, body);
+  },
+  _local(path) {
+    // In production, replace with: return fetch('/api' + path).then(r => r.json())
+    // For demo: use embedded data
+    if (path.startsWith('/stats')) return Promise.resolve(DEMO_DATA.stats);
+    if (path.startsWith('/movies/toprated')) return Promise.resolve(DEMO_DATA.movies.slice().sort((a,b)=>b.rating-a.rating).slice(0,12));
+    if (path.startsWith('/movies/popular')) return Promise.resolve(DEMO_DATA.movies.slice().sort((a,b)=>b.vote_count-a.vote_count).slice(0,12));
+    if (path.match(/\/movies\/\d+$/)) {
+      const id = parseInt(path.split('/').pop());
+      return Promise.resolve(DEMO_DATA.movies.find(m=>m.id===id) || null);
+    }
+    if (path.startsWith('/movies')) {
+      const params = new URLSearchParams(path.split('?')[1] || '');
+      const page = parseInt(params.get('page') || 1);
+      const per = parseInt(params.get('per_page') || 12);
+      const sort = params.get('sort') || 'popularity';
+      let movies = [...DEMO_DATA.movies];
+      if (sort === 'rating') movies.sort((a,b)=>b.rating-a.rating);
+      else if (sort === 'year') movies.sort((a,b)=>b.year-a.year);
+      else if (sort === 'title') movies.sort((a,b)=>a.title.localeCompare(b.title));
+      else movies.sort((a,b)=>b.vote_count-a.vote_count);
+      const total = movies.length;
+      const start = (page-1)*per;
+      return Promise.resolve({ movies: movies.slice(start, start+per), total, page, per_page: per, pages: Math.ceil(total/per) });
+    }
+    if (path.startsWith('/search')) {
+      const q = new URLSearchParams(path.split('?')[1]).get('q').toLowerCase();
+      const results = DEMO_DATA.movies.filter(m =>
+        m.title.toLowerCase().includes(q) ||
+        m.genres.some(g => g.toLowerCase().includes(q)) ||
+        m.director.toLowerCase().includes(q) ||
+        m.overview.toLowerCase().includes(q)
+      ).slice(0, 8);
+      return Promise.resolve(results);
+    }
+    if (path.match(/\/recommend\/user\/\d+/)) {
+      const uid = parseInt(path.split('/').pop());
+      // Simulate user recommendations based on user id seed
+      const seed = uid % 5;
+      const picks = DEMO_DATA.movies.slice(seed * 5, seed * 5 + 10);
+      return Promise.resolve(picks.length ? picks : DEMO_DATA.movies.slice(0,10));
+    }
+    if (path.match(/\/recommend\/\d+/)) {
+      const id = parseInt(path.split('?')[0].split('/').pop());
+      const movie = DEMO_DATA.movies.find(m=>m.id===id);
+      if (!movie) return Promise.resolve([]);
+      // Return movies sharing genres
+      const recs = DEMO_DATA.movies
+        .filter(m => m.id !== id && m.genres.some(g => movie.genres.includes(g)))
+        .sort((a,b) => b.rating - a.rating)
+        .slice(0, 8);
+      return Promise.resolve(recs);
+    }
+    if (path.startsWith('/genres')) return Promise.resolve(DEMO_DATA.genres);
+    if (path.match(/\/movies\/genre\//)) {
+      const genre = decodeURIComponent(path.split('/').pop().split('?')[0]);
+      return Promise.resolve(DEMO_DATA.movies.filter(m=>m.genres.includes(genre)).sort((a,b)=>b.rating-a.rating).slice(0,12));
+    }
+    return Promise.resolve(null);
+  },
+  _localPost(path, body) {
+    if (path === '/rate') {
+      return Promise.resolve({ success: true });
+    }
+    return Promise.resolve(null);
+  }
+};
+
+// ========== RENDER ==========
+function makePosterArt(movie, size='full') {
+  const p = getPalette(movie.id);
+  const fs = size === 'small' ? 'font-size:0.85rem;' : '';
+  return `
+    <div class="poster-art" style="background:linear-gradient(135deg,${p[0]},${p[1]},${p[2]});">
+      <div class="poster-shape" style="width:120%;height:80%;top:-20%;left:-10%;background:radial-gradient(ellipse,${p[1]}88,transparent 70%);"></div>
+      <div class="poster-shape" style="width:60%;height:60%;bottom:-10%;right:-10%;background:radial-gradient(circle,${p[2]}66,transparent 70%);"></div>
+      <div class="poster-overlay"></div>
+      <div class="poster-title" style="${fs}">${movie.title}</div>
+      <div class="poster-year-badge">${movie.year}</div>
+    </div>
+  `;
+}
+
+function makeCard(movie, small=false) {
+  const div = document.createElement('div');
+  div.className = 'movie-card';
+  div.onclick = () => openDetail(movie.id);
+  div.innerHTML = `
+    <div class="movie-poster">${makePosterArt(movie, small ? 'small':'full')}</div>
+    <div class="card-info">
+      <div class="card-title">${movie.title}</div>
+      <div class="card-meta">
+        <div class="card-genres">${movie.genres.slice(0,2).map(g=>`<span class="genre-tag">${g}</span>`).join('')}</div>
+        <div class="card-rating"><span class="star">★</span>${movie.rating}</div>
+      </div>
+    </div>
+  `;
+  return div;
+}
+
+function renderGrid(containerId, movies, small=false) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = '';
+  if (!movies || movies.length === 0) {
+    el.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:3rem;color:var(--muted);font-family:var(--font-mono);font-size:0.8rem;">No movies found</div>`;
+    return;
+  }
+  movies.forEach(m => el.appendChild(makeCard(m, small)));
+}
+
+function renderSkeletons(containerId, n=12) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = Array(n).fill('<div class="skeleton skeleton-card"></div>').join('');
+}
+
+// ========== LOAD DATA ==========
+async function loadDiscover() {
+  renderSkeletons('topRatedGrid', 12);
+  renderSkeletons('popularGrid', 12);
+  const [topRated, popular, stats] = await Promise.all([
+    API.get('/movies/toprated?n=12'),
+    API.get('/movies/popular?n=12'),
+    API.get('/stats'),
+  ]);
+  renderGrid('topRatedGrid', topRated);
+  renderGrid('popularGrid', popular);
+  if (stats) {
+    document.getElementById('statsRow').innerHTML = `
+      <div class="stat"><span class="stat-num">${stats.total_movies}</span><span class="stat-label">Movies</span></div>
+      <div class="stat"><span class="stat-num">${stats.total_users}</span><span class="stat-label">Users</span></div>
+      <div class="stat"><span class="stat-num">${stats.total_ratings.toLocaleString()}</span><span class="stat-label">Ratings</span></div>
+      <div class="stat"><span class="stat-num">${stats.avg_rating}</span><span class="stat-label">Avg Score</span></div>
+    `;
+  }
+}
+
+async function loadUserRecs() {
+  currentUserId = parseInt(document.getElementById('userIdInput').value) || 1;
+  document.getElementById('userAvatar').textContent = 'U' + currentUserId;
+  document.getElementById('userLabel').textContent = 'User #' + currentUserId;
+  document.getElementById('forYouCount').textContent = `for user #${currentUserId}`;
+  renderSkeletons('forYouGrid', 10);
+  const recs = await API.get(`/recommend/user/${currentUserId}?n=10`);
+  const movies = Array.isArray(recs) ? recs : recs?.movies || [];
+  renderGrid('forYouGrid', movies);
+}
+
+async function loadBrowse(page=1) {
+  currentPage = page;
+  const sort = document.getElementById('sortSelect').value;
+  const genreParam = activeGenre ? `&genre=${encodeURIComponent(activeGenre)}` : '';
+  renderSkeletons('browseGrid', 12);
+  let movies, total, pages;
+  if (activeGenre) {
+    const data = await API.get(`/movies/genre/${encodeURIComponent(activeGenre)}?n=49`);
+    movies = data;
+    total = data.length;
+    pages = 1;
+  } else {
+    const data = await API.get(`/movies?page=${page}&per_page=12&sort=${sort}`);
+    movies = data.movies;
+    total = data.total;
+    pages = data.pages;
+  }
+  browseTotal = total;
+  document.getElementById('browseCount').textContent = `${total} films`;
+  renderGrid('browseGrid', movies);
+  renderPagination(pages, page);
+}
+
+function renderPagination(pages, current) {
+  const el = document.getElementById('pagination');
+  el.innerHTML = '';
+  if (pages <= 1) return;
+  for (let i = 1; i <= pages; i++) {
+    const btn = document.createElement('button');
+    btn.className = 'page-btn' + (i === current ? ' active' : '');
+    btn.textContent = i;
+    btn.onclick = () => loadBrowse(i);
+    el.appendChild(btn);
+  }
+}
+
+async function loadGenres() {
+  const genres = await API.get('/genres');
+  const strip = document.getElementById('genreStrip');
+  strip.innerHTML = `<button class="genre-pill active" onclick="filterGenre(null, this)">All</button>`;
+  genres.forEach(g => {
+    const btn = document.createElement('button');
+    btn.className = 'genre-pill';
+    btn.textContent = g;
+    btn.onclick = (e) => filterGenre(g, e.target);
+    strip.appendChild(btn);
+  });
+}
+
+function filterGenre(genre, btn) {
+  activeGenre = genre;
+  document.querySelectorAll('.genre-pill').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  loadBrowse(1);
+}
+
+// ========== DETAIL ==========
+async function openDetail(movieId) {
+  currentMovieId = movieId;
+  selectedRating = 0;
+  const [movie, similar] = await Promise.all([
+    API.get(`/movies/${movieId}`),
+    API.get(`/recommend/${movieId}?n=8`),
+  ]);
+  if (!movie) return;
+
+  // Poster
+  document.getElementById('detailPoster').innerHTML = makePosterArt(movie);
+
+  // Body
+  document.getElementById('detailBody').innerHTML = `
+    <div class="detail-tags">
+      ${movie.genres.map(g=>`<span class="detail-tag">${g}</span>`).join('')}
+      <span class="detail-tag">${movie.runtime} MIN</span>
+    </div>
+    <div class="detail-title">${movie.title}</div>
+    <div class="detail-subtitle">${movie.year} · ${movie.director}</div>
+    <div class="detail-rating-row">
+      <div class="detail-rating">
+        <span class="score">${movie.rating}</span>
+        <span class="out-of">/10</span>
+      </div>
+      <div style="font-family:var(--font-mono);font-size:0.72rem;color:var(--muted);">${movie.vote_count.toLocaleString()} votes</div>
+    </div>
+    <div class="detail-overview">${movie.overview}</div>
+    <div class="detail-credits">
+      <div class="credit-item"><label>Director</label><span>${movie.director}</span></div>
+      <div class="credit-item"><label>Cast</label><span>${movie.cast.slice(0,3).join(', ')}</span></div>
+    </div>
+  `;
+
+  // Similar
+  const simGrid = document.getElementById('similarGrid');
+  simGrid.innerHTML = '';
+  (Array.isArray(similar) ? similar : []).forEach(m => simGrid.appendChild(makeCard(m, true)));
+
+  // Rating stars
+  const starsEl = document.getElementById('ratingStars');
+  starsEl.innerHTML = '';
+  for (let i = 1; i <= 10; i++) {
+    const s = document.createElement('div');
+    s.className = 'rating-star';
+    s.textContent = '★';
+    s.dataset.val = i;
+    s.onclick = () => setRating(i);
+    s.onmouseover = () => highlightStars(i);
+    s.onmouseout = () => highlightStars(selectedRating);
+    starsEl.appendChild(s);
+  }
+
+  document.getElementById('detailOverlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function setRating(val) {
+  selectedRating = val;
+  highlightStars(val);
+  document.getElementById('ratingLabel').textContent = `You rated: ${val}/10`;
+}
+
+function highlightStars(val) {
+  document.querySelectorAll('.rating-star').forEach((s,i) => {
+    s.classList.toggle('active', i < val);
+  });
+}
+
+async function submitRating() {
+  if (!selectedRating) { showToast('Please select a rating first', false); return; }
+  await API.post('/rate', { user_id: currentUserId, movie_id: currentMovieId, rating: selectedRating });
+  showToast(`Rated ${selectedRating}/10 ✓`, true);
+}
+
+function closeDetailPanel() {
+  document.getElementById('detailOverlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function closeDetail(e) {
+  if (e.target === document.getElementById('detailOverlay')) closeDetailPanel();
+}
+
+// ========== SEARCH ==========
+let searchTimeout;
+document.getElementById('searchInput').addEventListener('input', function() {
+  clearTimeout(searchTimeout);
+  const q = this.value.trim();
+  if (!q) { document.getElementById('searchResults').style.display = 'none'; return; }
+  searchTimeout = setTimeout(() => doSearch(q), 300);
+});
+
+document.getElementById('searchInput').addEventListener('blur', () => {
+  setTimeout(() => { document.getElementById('searchResults').style.display = 'none'; }, 200);
+});
+
+async function doSearch(q) {
+  const results = await API.get(`/search?q=${encodeURIComponent(q)}&n=6`);
+  const el = document.getElementById('searchResults');
+  if (!results || results.length === 0) { el.style.display = 'none'; return; }
+  el.innerHTML = results.map(m => `
+    <div class="search-result-item" onclick="openDetail(${m.id})">
+      <div class="search-result-poster">${makePosterArt(m, 'small')}</div>
+      <div class="search-result-info">
+        <h5>${m.title}</h5>
+        <span>${m.year} · ${m.genres.slice(0,2).join(', ')} · ★${m.rating}</span>
+      </div>
+    </div>
+  `).join('');
+  el.style.display = 'block';
+}
+
+// ========== TABS ==========
+function switchTab(tab) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  const tabs = ['discover','forYou','browse'];
+  const tabEl = document.querySelectorAll('.nav-tab')[tabs.indexOf(tab)];
+  if (tabEl) tabEl.classList.add('active');
+  if (tab === 'browse' && document.getElementById('browseGrid').children.length === 0) {
+    loadGenres();
+    loadBrowse(1);
+  }
+}
+
+// ========== TOAST ==========
+function showToast(msg, success=true) {
+  const el = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  el.className = 'toast show' + (success ? ' success' : '');
+  setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// ========== DEMO DATA ==========
+const DEMO_DATA = {
+  stats: { total_movies: 49, total_users: 200, total_ratings: 3268, avg_rating: 8.2 },
+  genres: ["Action","Adventure","Animation","Biography","Comedy","Crime","Drama","Family","Fantasy","History","Horror","Music","Mystery","Romance","Sci-Fi","Thriller"],
+  movies: [
+    {id:1,title:"The Dark Knight",year:2008,genres:["Action","Crime","Drama"],director:"Christopher Nolan",cast:["Christian Bale","Heath Ledger","Aaron Eckhart"],rating:9.0,vote_count:2500000,overview:"When the menace known as the Joker wreaks havoc on Gotham, Batman must accept one of his greatest tests of heroism.",runtime:152,popularity:185.2},
+    {id:2,title:"Mad Max: Fury Road",year:2015,genres:["Action","Adventure","Sci-Fi"],director:"George Miller",cast:["Tom Hardy","Charlize Theron"],rating:8.1,vote_count:890000,overview:"In a post-apocalyptic wasteland, a woman rebels against a tyrannical ruler in search of her homeland.",runtime:120,popularity:142.5},
+    {id:3,title:"John Wick",year:2014,genres:["Action","Crime","Thriller"],director:"Chad Stahelski",cast:["Keanu Reeves","Michael Nyqvist"],rating:7.4,vote_count:620000,overview:"An ex-hit-man comes out of retirement to track down the gangsters that killed his dog.",runtime:101,popularity:120.3},
+    {id:4,title:"Die Hard",year:1988,genres:["Action","Thriller"],director:"John McTiernan",cast:["Bruce Willis","Alan Rickman"],rating:8.2,vote_count:830000,overview:"An NYPD officer tries to save his wife and several others taken hostage by German terrorists.",runtime:132,popularity:110.8},
+    {id:5,title:"The Matrix",year:1999,genres:["Action","Sci-Fi"],director:"Wachowski Sisters",cast:["Keanu Reeves","Laurence Fishburne","Carrie-Anne Moss"],rating:8.7,vote_count:1800000,overview:"A computer hacker learns about the true nature of reality and his role in the war against its controllers.",runtime:136,popularity:178.9},
+    {id:6,title:"Gladiator",year:2000,genres:["Action","Adventure","Drama"],director:"Ridley Scott",cast:["Russell Crowe","Joaquin Phoenix"],rating:8.5,vote_count:1400000,overview:"A former Roman General sets out to exact vengeance against the corrupt emperor who murdered his family.",runtime:155,popularity:155.4},
+    {id:7,title:"Top Gun: Maverick",year:2022,genres:["Action","Drama"],director:"Joseph Kosinski",cast:["Tom Cruise","Miles Teller"],rating:8.3,vote_count:500000,overview:"After thirty years, Maverick is still pushing the envelope as a top naval aviator.",runtime:130,popularity:188.7},
+    {id:8,title:"Mission Impossible Fallout",year:2018,genres:["Action","Adventure","Thriller"],director:"Christopher McQuarrie",cast:["Tom Cruise","Henry Cavill"],rating:7.7,vote_count:430000,overview:"Ethan Hunt and his IMF team race against time after a mission gone wrong.",runtime:147,popularity:130.2},
+    {id:9,title:"The Shawshank Redemption",year:1994,genres:["Drama"],director:"Frank Darabont",cast:["Tim Robbins","Morgan Freeman"],rating:9.3,vote_count:2600000,overview:"Two imprisoned men bond over years, finding solace and redemption through acts of decency.",runtime:142,popularity:165.1},
+    {id:10,title:"Forrest Gump",year:1994,genres:["Drama","Romance"],director:"Robert Zemeckis",cast:["Tom Hanks","Robin Wright"],rating:8.8,vote_count:1900000,overview:"The presidencies of Kennedy and Johnson, Vietnam, and Watergate seen through the eyes of an Alabama man.",runtime:142,popularity:170.3},
+    {id:11,title:"Schindler's List",year:1993,genres:["Biography","Drama","History"],director:"Steven Spielberg",cast:["Liam Neeson","Ben Kingsley"],rating:9.0,vote_count:1400000,overview:"In German-occupied Poland during WWII, Oskar Schindler saves his Jewish employees from the Holocaust.",runtime:195,popularity:140.5},
+    {id:12,title:"The Godfather",year:1972,genres:["Crime","Drama"],director:"Francis Ford Coppola",cast:["Marlon Brando","Al Pacino"],rating:9.2,vote_count:1900000,overview:"The aging patriarch of an organized crime dynasty transfers control to his reluctant son.",runtime:175,popularity:160.2},
+    {id:13,title:"Good Will Hunting",year:1997,genres:["Drama","Romance"],director:"Gus Van Sant",cast:["Matt Damon","Robin Williams"],rating:8.3,vote_count:950000,overview:"A janitor at MIT has a gift for mathematics and a psychologist helps him with the rest.",runtime:126,popularity:118.7},
+    {id:14,title:"A Beautiful Mind",year:2001,genres:["Biography","Drama"],director:"Ron Howard",cast:["Russell Crowe","Ed Harris"],rating:8.2,vote_count:870000,overview:"A brilliant but asocial mathematician accepts secret work in cryptography which leads to his downfall.",runtime:135,popularity:112.4},
+    {id:15,title:"Parasite",year:2019,genres:["Comedy","Drama","Thriller"],director:"Bong Joon Ho",cast:["Song Kang-ho","Lee Sun-kyun"],rating:8.5,vote_count:780000,overview:"Greed and class discrimination threaten a symbiotic relationship between two families.",runtime:132,popularity:148.9},
+    {id:16,title:"Interstellar",year:2014,genres:["Adventure","Drama","Sci-Fi"],director:"Christopher Nolan",cast:["Matthew McConaughey","Anne Hathaway"],rating:8.7,vote_count:1700000,overview:"A team of explorers travel through a wormhole in space in an attempt to ensure humanity's survival.",runtime:169,popularity:182.1},
+    {id:17,title:"Inception",year:2010,genres:["Action","Adventure","Sci-Fi"],director:"Christopher Nolan",cast:["Leonardo DiCaprio","Joseph Gordon-Levitt"],rating:8.8,vote_count:2200000,overview:"A thief who steals corporate secrets through dream-sharing technology is given the inverse task.",runtime:148,popularity:190.4},
+    {id:18,title:"Arrival",year:2016,genres:["Drama","Mystery","Sci-Fi"],director:"Denis Villeneuve",cast:["Amy Adams","Jeremy Renner"],rating:7.9,vote_count:650000,overview:"A linguist works with the military to communicate with alien lifeforms after mysterious spacecraft appear.",runtime:116,popularity:122.8},
+    {id:19,title:"Blade Runner 2049",year:2017,genres:["Action","Drama","Mystery"],director:"Denis Villeneuve",cast:["Ryan Gosling","Harrison Ford"],rating:8.0,vote_count:560000,overview:"A young blade runner unearths a long-buried secret that has potential to plunge society into chaos.",runtime:164,popularity:118.3},
+    {id:20,title:"Ex Machina",year:2014,genres:["Drama","Sci-Fi","Thriller"],director:"Alex Garland",cast:["Domhnall Gleeson","Alicia Vikander"],rating:7.7,vote_count:520000,overview:"A programmer is selected to participate in a ground-breaking experiment in synthetic intelligence.",runtime:108,popularity:108.6},
+    {id:21,title:"2001: A Space Odyssey",year:1968,genres:["Adventure","Sci-Fi"],director:"Stanley Kubrick",cast:["Keir Dullea","Gary Lockwood"],rating:8.3,vote_count:680000,overview:"After discovering a mysterious artifact buried beneath the lunar surface, a space odyssey begins.",runtime:149,popularity:95.2},
+    {id:22,title:"WALL-E",year:2008,genres:["Animation","Adventure","Family"],director:"Andrew Stanton",cast:["Ben Burtt","Elissa Knight"],rating:8.4,vote_count:1050000,overview:"In the distant future, a small waste-collecting robot inadvertently embarks on a space journey.",runtime:98,popularity:125.7},
+    {id:23,title:"Dune",year:2021,genres:["Action","Adventure","Drama"],director:"Denis Villeneuve",cast:["Timothée Chalamet","Rebecca Ferguson"],rating:8.0,vote_count:690000,overview:"A noble family becomes embroiled in a war for control over a desert planet and its spice.",runtime:155,popularity:165.4},
+    {id:24,title:"Get Out",year:2017,genres:["Horror","Mystery","Thriller"],director:"Jordan Peele",cast:["Daniel Kaluuya","Allison Williams"],rating:7.7,vote_count:590000,overview:"A young African-American visits his white girlfriend's parents for the weekend where unsettling secrets emerge.",runtime:104,popularity:132.1},
+    {id:25,title:"Hereditary",year:2018,genres:["Drama","Horror","Mystery"],director:"Ari Aster",cast:["Toni Collette","Alex Wolff"],rating:7.3,vote_count:420000,overview:"A grieving family is haunted by tragic and disturbing occurrences after their grandmother's death.",runtime:127,popularity:105.8},
+    {id:26,title:"The Silence of the Lambs",year:1991,genres:["Crime","Drama","Thriller"],director:"Jonathan Demme",cast:["Jodie Foster","Anthony Hopkins"],rating:8.6,vote_count:1400000,overview:"A young FBI cadet must receive the help of an incarcerated cannibal killer to catch another serial killer.",runtime:118,popularity:148.3},
+    {id:27,title:"Se7en",year:1995,genres:["Crime","Drama","Mystery"],director:"David Fincher",cast:["Morgan Freeman","Brad Pitt"],rating:8.6,vote_count:1600000,overview:"Two detectives hunt a serial killer who uses the seven deadly sins as motives for his crimes.",runtime:127,popularity:152.7},
+    {id:28,title:"A Quiet Place",year:2018,genres:["Drama","Horror","Sci-Fi"],director:"John Krasinski",cast:["Emily Blunt","John Krasinski"],rating:7.5,vote_count:480000,overview:"A family struggles to survive in a post-apocalyptic world inhabited by blind monsters with acute hearing.",runtime:90,popularity:128.4},
+    {id:29,title:"La La Land",year:2016,genres:["Comedy","Drama","Music"],director:"Damien Chazelle",cast:["Ryan Gosling","Emma Stone"],rating:8.0,vote_count:720000,overview:"While navigating their careers in Los Angeles, a pianist and an actress fall in love while pursuing dreams.",runtime:128,popularity:142.1},
+    {id:30,title:"The Grand Budapest Hotel",year:2014,genres:["Adventure","Comedy","Crime"],director:"Wes Anderson",cast:["Ralph Fiennes","Tony Revolori"],rating:8.1,vote_count:720000,overview:"The adventures of a legendary concierge and his trusted lobby boy at a famous European hotel.",runtime:99,popularity:135.8},
+    {id:31,title:"Knives Out",year:2019,genres:["Comedy","Crime","Drama"],director:"Rian Johnson",cast:["Daniel Craig","Chris Evans"],rating:7.9,vote_count:590000,overview:"A detective investigates the death of a patriarch of an eccentric, combative family.",runtime:130,popularity:138.4},
+    {id:32,title:"Everything Everywhere All at Once",year:2022,genres:["Action","Adventure","Comedy"],director:"Daniels",cast:["Michelle Yeoh","Ke Huy Quan"],rating:7.8,vote_count:480000,overview:"A middle-aged Chinese immigrant is swept up in an adventure where she can tap into parallel universe lives.",runtime:139,popularity:145.7},
+    {id:33,title:"Spirited Away",year:2001,genres:["Animation","Adventure","Family"],director:"Hayao Miyazaki",cast:["Daveigh Chase","Suzanne Pleshette"],rating:8.6,vote_count:750000,overview:"During her family's move, a sullen girl wanders into a world ruled by gods, witches and monsters.",runtime:125,popularity:148.9},
+    {id:34,title:"Spider-Man: Into the Spider-Verse",year:2018,genres:["Animation","Action","Adventure"],director:"Bob Persichetti",cast:["Shameik Moore","Jake Johnson"],rating:8.4,vote_count:620000,overview:"Teen Miles Morales becomes Spider-Man, joining alternate universe variants to stop a threat to all realities.",runtime:117,popularity:152.3},
+    {id:35,title:"Toy Story",year:1995,genres:["Animation","Adventure","Comedy"],director:"John Lasseter",cast:["Tom Hanks","Tim Allen"],rating:8.3,vote_count:1000000,overview:"A cowboy doll is profoundly threatened and jealous when a new spaceman figure becomes his owner's favorite.",runtime:81,popularity:128.5},
+    {id:36,title:"The Lion King",year:1994,genres:["Animation","Adventure","Drama"],director:"Roger Allers",cast:["Matthew Broderick","Jeremy Irons"],rating:8.5,vote_count:1100000,overview:"Lion prince Simba flees his kingdom only to learn the true meaning of responsibility and bravery.",runtime:88,popularity:145.2},
+    {id:37,title:"Gone Girl",year:2014,genres:["Drama","Mystery","Thriller"],director:"David Fincher",cast:["Ben Affleck","Rosamund Pike"],rating:8.1,vote_count:860000,overview:"With his wife's disappearance having become the focus of a media frenzy, Nick Dunne becomes a suspect.",runtime:149,popularity:140.6},
+    {id:38,title:"Shutter Island",year:2010,genres:["Mystery","Thriller"],director:"Martin Scorsese",cast:["Leonardo DiCaprio","Emily Mortimer"],rating:8.1,vote_count:1100000,overview:"In 1954, two U.S. marshals are sent to a mental asylum on a remote island to investigate a disappearance.",runtime:138,popularity:142.8},
+    {id:39,title:"Memento",year:2000,genres:["Mystery","Thriller"],director:"Christopher Nolan",cast:["Guy Pearce","Carrie-Anne Moss"],rating:8.4,vote_count:1200000,overview:"A man with short-term memory loss attempts to track down his wife's murderer using notes and tattoos.",runtime:113,popularity:135.1},
+    {id:40,title:"Prisoners",year:2013,genres:["Crime","Drama","Mystery"],director:"Denis Villeneuve",cast:["Hugh Jackman","Jake Gyllenhaal"],rating:8.1,vote_count:690000,overview:"When Keller Dover's daughter and her friend go missing, he takes matters into his own hands.",runtime:153,popularity:128.4},
+    {id:41,title:"The Prestige",year:2006,genres:["Drama","Mystery","Sci-Fi"],director:"Christopher Nolan",cast:["Christian Bale","Hugh Jackman"],rating:8.5,vote_count:1300000,overview:"Two stage magicians engage in competitive one-upmanship in an attempt to create the ultimate illusion.",runtime:130,popularity:145.7},
+    {id:42,title:"The Lord of the Rings: The Fellowship of the Ring",year:2001,genres:["Adventure","Drama","Fantasy"],director:"Peter Jackson",cast:["Elijah Wood","Ian McKellen"],rating:8.8,vote_count:1800000,overview:"A meek hobbit and eight companions set out on a journey to destroy the powerful One Ring and the Dark Lord.",runtime:178,popularity:172.3},
+    {id:43,title:"Avatar",year:2009,genres:["Action","Adventure","Fantasy"],director:"James Cameron",cast:["Sam Worthington","Zoe Saldana"],rating:7.9,vote_count:1200000,overview:"A paraplegic Marine is dispatched to the moon Pandora on a unique mission, but becomes torn between duty and a new world.",runtime:162,popularity:168.4},
+    {id:44,title:"The Revenant",year:2015,genres:["Action","Adventure","Drama"],director:"Alejandro G. Iñárritu",cast:["Leonardo DiCaprio","Tom Hardy"],rating:8.0,vote_count:750000,overview:"A frontiersman on a fur trading expedition fights for survival after being mauled by a bear and left for dead.",runtime:156,popularity:135.8},
+    {id:45,title:"Midsommar",year:2019,genres:["Drama","Horror","Mystery"],director:"Ari Aster",cast:["Florence Pugh","Jack Reynor"],rating:7.1,vote_count:280000,overview:"A couple travels to Sweden to visit a rural hometown's midsummer festival that devolves into something disturbing.",runtime:148,popularity:98.3},
+    {id:46,title:"The Pursuit of Happyness",year:2006,genres:["Biography","Drama"],director:"Gabriele Muccino",cast:["Will Smith","Jaden Smith"],rating:8.0,vote_count:690000,overview:"A struggling salesman takes custody of his son as he embarks on the quest to become a stockbroker.",runtime:117,popularity:115.2},
+    {id:47,title:"Crazy, Stupid, Love",year:2011,genres:["Comedy","Drama","Romance"],director:"Glenn Ficarra",cast:["Steve Carell","Ryan Gosling"],rating:7.4,vote_count:390000,overview:"A middle-aged husband's life changes when he meets a younger man who helps him rediscover his manhood.",runtime:118,popularity:108.7},
+    {id:48,title:"Harry Potter and the Sorcerer's Stone",year:2001,genres:["Adventure","Family","Fantasy"],director:"Chris Columbus",cast:["Daniel Radcliffe","Rupert Grint"],rating:7.6,vote_count:620000,overview:"Rescued from the outrageous neglect of his aunt and uncle, a young Harry Potter begins his life at Hogwarts.",runtime:152,popularity:138.5},
+    {id:49,title:"When Harry Met Sally",year:1989,genres:["Comedy","Drama","Romance"],director:"Rob Reiner",cast:["Billy Crystal","Meg Ryan"],rating:7.6,vote_count:290000,overview:"Harry and Sally have known each other for years and are trying to determine if men and women can be just friends.",runtime:96,popularity:88.4},
+  ]
+};
+
+// ========== INIT ==========
+loadDiscover();
+</script>
+</body>
+</html>
